@@ -24,13 +24,14 @@ CHEVRON = ('<span style="display:grid;transform:rotate(-90deg);transition:transf
 PALETTE = ['#3767A8', '#B87A12', '#5A4BD1', '#2F8A5B', '#C23B5E', '#0E7C86', '#8A6A3F',
            '#6B4FA0', '#A8452B', '#2E7D5B', '#4A6FA5', '#9A4D8E', '#3F7F3F']
 
-TYPE_COLORS = {'Documentação': '#3767A8', 'Livro': '#8A6A3F', 'Artigo': '#0E7C86'}
+TYPE_COLORS = {'Documentação': '#3767A8', 'Livro': '#8A6A3F', 'Artigo': '#0E7C86', 'Exercício': '#2F8A5B'}
 SVG_ATTR = ('viewBox="0 0 24 24" width="%d" height="%d" fill="none" stroke="currentColor" stroke-width="2" '
             'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"')
 TYPE_PATHS = {
     'Documentação': '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><path d="M14 2v6h6"></path>'
                     '<path d="M16 13H8"></path><path d="M16 17H8"></path><path d="M10 9H8"></path>',
     'Livro': '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>',
+    'Exercício': '<path d="m18 16 4-4-4-4"></path><path d="m6 8-4 4 4 4"></path><path d="m14.5 4-5 16"></path>',
     'Artigo': '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-4 0v-9c0-1.1.9-2 2-2h2"></path>'
               '<path d="M18 14h-8"></path><path d="M15 18h-5"></path><path d="M10 6h8v4h-8z"></path>',
 }
@@ -44,6 +45,9 @@ DOMAINS = [
     ('rabbitmq', 'rabbitmq.com'), ('masstransit', 'masstransit.io'), ('nsubstitute', 'nsubstitute.github.io'),
     ('kubernetes', 'kubernetes.io'), ('microservices.io', 'microservices.io'), ('adr.github.io', 'adr.github.io'),
     ('oauth.net', 'oauth.net'), ('pro git', 'git-scm.com'),
+    ('redis', 'redis.io'), ('cs50', 'cs50.harvard.edu'), ('neetcode', 'neetcode.io'), ('visualgo', 'visualgo.net'),
+    ('exercism', 'exercism.org'), ('nand2tetris', 'nand2tetris.org'), ('benchmarkdotnet', 'benchmarkdotnet.org'),
+    ('martin fowler', 'martinfowler.com'), ('emily bache', 'github.com'),
 ]
 
 
@@ -112,14 +116,18 @@ def md_to_html(lines):
 def parse_ref(raw):
     s = raw.strip().rstrip('.')
     book = False
-    m = re.match(r'^(.*?), \*(.+?)\*(.*)$', s)
+    m = re.match(r'^\*(.+?)\*(.*)$', s)
+    m2 = re.match(r'^(.*?), \*(.+?)\*(.*)$', s)
     if m:
-        title, book = '%s — %s%s' % (m.group(1), m.group(2), m.group(3)), True
+        title, book = '%s%s' % (m.group(1), m.group(2)), True
+    elif m2:
+        title, book = '%s — %s%s' % (m2.group(1), m2.group(2), m2.group(3)), True
     else:
-        m = re.match(r'^(.*?), "(.*)"$', s)
+        m = re.match(r'^(.*?), "(.*)"$', s) or re.match(r'^(.*?), `(.+)`$', s)
         title = '%s — %s' % (m.group(1), m.group(2).replace('"', '')) if m else s.replace('"', '')
     if '(livro' in s.lower():
         book = True
+    title = plain(title)
     title = title[0].upper() + title[1:]
     domain = None
     low = s.lower()
@@ -130,6 +138,15 @@ def parse_ref(raw):
                 break
     kind = 'Livro' if book else 'Documentação'
     return {'title': title, 'kind': kind, 'domain': domain, 'query': plain(title)}
+
+
+def parse_exercise(raw):
+    s = raw.strip().rstrip('.')
+    m = re.match(r'^HackerRank "(.+)"$', s)
+    title = 'HackerRank — %s' % m.group(1) if m else s
+    query = ('HackerRank ' + m.group(1)) if m else ('LeetCode ' + s[3:] if s.startswith('LC ') else s)
+    query = re.sub(r'\s*\(.*\)$', '', query)
+    return {'title': title, 'kind': 'Exercício', 'domain': None, 'query': query}
 
 
 def ref_html(r):
@@ -155,28 +172,40 @@ PANEL_LABELS = [
     ('Leitor e ponto', 'Leitor e chegada'), ('Como este', 'Como funciona'), ('A cadeia', 'Cadeia de dores'),
     ('Fio condutor', 'Fio condutor'), ('Ritmo semanal', 'Ritmo semanal'), ('Checkpoints', 'Checkpoints'),
     ('Recursos', 'Recursos'), ('Livros e fontes', 'Livros e fontes'), ('Notas', 'Notas'),
+    ('Como treinar', 'Como treinar'), ('Mapa rápido', 'Mapa rápido'), ('Quanto tempo', 'Tempo e o que pular'),
 ]
 MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro',
           'Novembro', 'Dezembro']
+
+
+TAGS_RE = re.compile(r'(?:^|(?<=[.!?")] ))((?:`[^`]+`(?:, )?)+)\.?$')
 
 
 def parse_topic(line, with_refs):
     m = re.match(r'^(\d+)\. \*\*(.+?)\*\*\s*(.*)$', line)
     name = plain(m.group(2).rstrip('.'))
     body = m.group(3)
-    refs, tags = [], []
-    if with_refs and ' Ref: ' in body:
-        body, ref_txt = body.rsplit(' Ref: ', 1)
-        refs = [parse_ref(x) for x in re.split(r';\s*', ref_txt.strip()) if x.strip()]
+    refs, tags, ex_txt, ref_txt = [], [], None, None
     if with_refs:
-        tm = re.search(r'(?:^|(?<=[.!?")] ))((?:`[^`]+`(?:, )?)+)\.?$', body)
+        if ' Treino: ' in body:
+            body, ex_txt = body.split(' Treino: ', 1)
+        if ' Ref: ' in body:
+            body, ref_txt = body.split(' Ref: ', 1)
+            tm = TAGS_RE.search(ref_txt)          # tags que vêm depois do "Ref:"
+            if tm and tm.start() > 0:
+                tags += re.findall(r'`([^`]+)`', tm.group(1))
+                ref_txt = ref_txt[:tm.start()].rstrip()
+            refs += [parse_ref(x) for x in re.split(r';\s*', ref_txt.strip()) if x.strip()]
+        tm = TAGS_RE.search(body)                  # tags que vêm antes do "Ref:"
         if tm:
-            tags = re.findall(r'`([^`]+)`', tm.group(1))
+            tags = re.findall(r'`([^`]+)`', tm.group(1)) + tags
             body = body[:tm.start()].rstrip()
+        if ex_txt:
+            refs += [parse_exercise(x) for x in re.split(r'(?:, |; )(?=LC \d|HackerRank )', ex_txt.strip().rstrip('.')) if x.strip()]
     return {'name': name, 'desc': body.strip(), 'tags': tags, 'refs': refs}
 
 
-def parse_roadmap(path, kind):
+def parse_roadmap(path, kind, prefix):
     lines = open(path, encoding='utf8').read().split('\n')
     title = lines[0][2:].strip()
     data = {'title': title, 'panels': [], 'sections': [], 'parts': {}, 'checkpoints': {}}
@@ -233,11 +262,11 @@ def parse_roadmap(path, kind):
             m = re.match(r'^\*\*Projeto (\d+): (.+?)\.\*\*\s*(.*)$', ln)
             body, _, done = m.group(3).partition(' Pronto quando: ')
             cur['project'] = {'eyebrow': 'PROJETO %s' % m.group(1), 'name': m.group(2), 'desc': body.strip(),
-                              'done': done.strip(), 'id': 'cs-projeto-%s' % m.group(1)}
+                              'done': done.strip(), 'id': '%s-projeto-%s' % (prefix, m.group(1))}
             mode = None
         elif ln.startswith('**Atividade (sem projeto novo):**'):
             cur['project'] = {'eyebrow': 'ATIVIDADE', 'name': 'Sem projeto novo', 'desc': ln.split(':**', 1)[1].strip(),
-                              'done': '', 'id': 'cs-atividade-%s' % cur['num']}
+                              'done': '', 'id': '%s-atividade-%s' % (prefix, cur['num'])}
             mode = None
         elif ln.startswith('**Checkpoint Parte'):
             m = re.match(r'^\*\*Checkpoint Parte ([ABC]):\*\*\s*(.*)$', ln)
@@ -411,6 +440,10 @@ def roadmap_block(rid, prefix, kind, data, icon_svg, project_icon, hidden):
 ICON_EN = ('<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" '
            'stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block"><path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/>'
            '<path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/></svg>')
+ICON_CO = ('<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" '
+           'stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block"><rect width="16" height="16" x="4" y="4" rx="2"/>'
+           '<rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/>'
+           '<path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>')
 ICON_CS = ('<svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" '
            'stroke-linejoin="round" aria-hidden="true" style="flex:none;display:block"><path d="m18 16 4-4-4-4"/><path d="m6 8-4 4 4 4"/>'
            '<path d="m14.5 4-5 16"/></svg>')
@@ -422,18 +455,20 @@ def main():
     head = open(os.path.join(SRC, 'head.html'), encoding='utf8').read()
     icon = re.search(r'<span class="gr-project__icon".*?</span></span>', ia_canvas, re.S).group(0)
 
-    en = parse_roadmap(os.path.join(SRC, 'roadmap-ingles.md'), 'en')
-    cs = parse_roadmap(os.path.join(SRC, 'roadmap-csharp-backend.md'), 'cs')
+    en = parse_roadmap(os.path.join(SRC, 'roadmap-ingles.md'), 'en', 'en')
+    cs = parse_roadmap(os.path.join(SRC, 'roadmap-csharp-backend.md'), 'cs', 'cs')
+    co = parse_roadmap(os.path.join(SRC, 'roadmap-computacao.md'), 'cs', 'co')
 
     ia_block = ('<div class="gr-rm" data-rm="ia"><div class="gr-rmhead" style="display:flex;flex-direction:column;align-items:center;'
                 'text-align:center;gap:10px;padding:0 4px 32px;margin-top:10px">%s</div>%s</div>' % (ia_h1, ia_canvas))
     rms = [ia_block,
            roadmap_block('ingles', 'en', 'en', en, ICON_EN, icon, True),
-           roadmap_block('csharp', 'cs', 'cs', cs, ICON_CS, icon, True)]
+           roadmap_block('csharp', 'cs', 'cs', cs, ICON_CS, icon, True),
+           roadmap_block('computacao', 'co', 'cs', co, ICON_CO, icon, True)]
 
     nav = ''.join('<a class="gr-switch__item"%s data-rm="%s" href="?r=%s">%s</a>'
                   % (' data-on="true" aria-current="page"' if i == 0 else '', rid, rid, label)
-                  for i, (rid, label) in enumerate([('ia', 'IA aplicada'), ('ingles', 'Inglês'), ('csharp', 'C# Backend')]))
+                  for i, (rid, label) in enumerate([('ia', 'IA aplicada'), ('ingles', 'Inglês'), ('csharp', 'C# Backend'), ('computacao', 'Computação')]))
 
     page = (head + '<body>\n<div data-screen-label="Ganeko Roadmap" class="gr-root"><div style="flex:1;min-height:0;display:flex;position:relative">'
             '<main style="flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding-right:0;transition:padding-right 360ms var(--ease-out)">'
@@ -445,7 +480,7 @@ def main():
     with open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf8') as f:
         f.write(page)
 
-    for name, d in (('Inglês', en), ('C#', cs)):
+    for name, d in (('Inglês', en), ('C#', cs), ('Computação', co)):
         n_t = sum(len(s['topics']) for s in d['sections'])
         n_r = sum(len(t['refs']) for s in d['sections'] for t in s['topics'])
         print('%s: %d seções, %d tópicos, %d refs, %d painéis' % (name, len(d['sections']), n_t, n_r, len(d['panels'])))
