@@ -474,7 +474,7 @@ def main():
             '<main style="flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding-right:0;transition:padding-right 360ms var(--ease-out)">'
             '<div style="margin:0 auto;padding:48px 40px 160px"><div style="display:flex;flex-direction:column;align-items:center;'
             'text-align:center;gap:10px;padding:0 4px"><nav aria-label="Roadmaps" class="gr-switch"><span aria-hidden="true" class="gr-switch__pill"></span>%s</nav></div>'
-            '%s</div></main></div></div>\n<script src="assets/app.js"></script>\n</body>\n</html>\n' % (nav, ''.join(rms)))
+            '%s</div></main></div></div>\n<script src="assets/app.js"></script>\n<script src="assets/progress.js"></script>\n</body>\n</html>\n' % (nav, ''.join(rms)))
     page = page.replace('<link rel="stylesheet" href="assets/style.css">',
                         '<link rel="stylesheet" href="assets/style.css">\n<link rel="stylesheet" href="assets/extra.css">')
     with open(os.path.join(ROOT, 'index.html'), 'w', encoding='utf8') as f:

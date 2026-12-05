@@ -220,4 +220,28 @@
     showTopic(initialTopic);
     setTimeout(function () { topicHead.scrollIntoView({ block: 'center' }); }, 50);
   }
+
+  // ---------- API usada pelo módulo de progresso ----------
+  window.grApp = {
+    // Vai para a aba, abre o tópico (ou projeto) e rola até ele.
+    open: function (rmId, id) {
+      var head = heads.filter(function (h) { return h.dataset.node === id; })[0];
+      var proj = !head && document.querySelector('[data-project="' + id + '"]');
+      if (!head && !proj) return;
+      showRoadmap(rmId);
+      var target;
+      if (head) {
+        showTopic(id);
+        setUrl(rmId, id);
+        target = head;
+      } else {
+        showTopic(null);
+        var b = proj.querySelector('.gr-project__head');
+        if (b.getAttribute('aria-expanded') !== 'true') b.click();
+        setUrl(rmId, null);
+        target = proj;
+      }
+      setTimeout(function () { target.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 300);
+    }
+  };
 })();
