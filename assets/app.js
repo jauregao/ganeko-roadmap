@@ -20,10 +20,23 @@
     }
   }
 
-  // ---------- Tópicos (cards) ----------
+  var rms = Array.prototype.slice.call(document.querySelectorAll('.gr-rm'));
+  var navItems = Array.prototype.slice.call(document.querySelectorAll('.gr-switch__item'));
   var heads = Array.prototype.slice.call(document.querySelectorAll('[data-node]'));
   var openTopic = null;
+  var activeRm = rms[0];
 
+  // ---------- URL ----------
+  function setUrl(rmId, topicId) {
+    try {
+      var u = new URL(location.href);
+      if (rmId && rmId !== 'ia') u.searchParams.set('r', rmId); else u.searchParams.delete('r');
+      if (topicId) u.searchParams.set('topic', topicId); else u.searchParams.delete('topic');
+      history.replaceState(null, '', u.toString());
+    } catch (e) { /* file:// pode recusar; ignora */ }
+  }
+
+  // ---------- Tópicos (cards) ----------
   function showTopic(id) {
     openTopic = id;
     heads.forEach(function (h) {
@@ -34,20 +47,12 @@
     scheduleDraw();
   }
 
-  function setUrl(id) {
-    try {
-      var u = new URL(location.href);
-      if (id) u.searchParams.set('topic', id); else u.searchParams.delete('topic');
-      history.replaceState(null, '', u.toString());
-    } catch (e) { /* file:// pode recusar; ignora */ }
-  }
-
   heads.forEach(function (h) {
     h.addEventListener('click', function () {
       var id = h.dataset.node;
       var next = openTopic === id ? null : id;
       showTopic(next);
-      setUrl(next);
+      setUrl(activeRm.dataset.rm, next);
     });
   });
 
@@ -57,7 +62,15 @@
       var open = btn.getAttribute('aria-expanded') !== 'true';
       btn.setAttribute('aria-expanded', open ? 'true' : 'false');
       setChevron(btn, open);
-      setCollapsible(btn.nextElementSibling, open, -8);
+      var info = btn.nextElementSibling;
+      setCollapsible(info, open, -8);
+      // Abas novas: o painel "Sobre a seção" é maior, então a seção cresce para ele não cobrir o que vem abaixo.
+      if (!btn.closest('[data-rm="ia"]')) {
+        var box = btn.parentElement.parentElement;
+        var need = 80 + btn.offsetHeight + 8 + info.firstElementChild.scrollHeight + 20;
+        box.style.transition = 'height 260ms var(--ease-out)';
+        box.style.height = (open ? Math.max(206, need) : 206) + 'px';
+      }
       scheduleDraw();
     });
   });
@@ -73,14 +86,29 @@
     });
   });
 
+  // ---------- Chips que abrem os painéis informativos ----------
+  document.querySelectorAll('[data-panel]').forEach(function (chip) {
+    chip.addEventListener('click', function () {
+      var rm = chip.closest('.gr-rm');
+      var willOpen = chip.getAttribute('aria-expanded') !== 'true';
+      rm.querySelectorAll('[data-panel]').forEach(function (c) {
+        var on = willOpen && c === chip;
+        c.setAttribute('aria-expanded', on ? 'true' : 'false');
+        c.classList.toggle('is-selected', on);
+        var wrap = rm.querySelector('[data-panelwrap="' + c.dataset.panel + '"]');
+        if (wrap) setCollapsible(wrap, on, -4);
+      });
+    });
+  });
+
   // ---------- Linhas conectoras (SVG) ----------
-  var svg = document.querySelector('svg[width="0"]');
-  var container = svg ? svg.parentElement : null;
-  var path = svg ? svg.querySelector('path') : null;
   var raf = 0, timer = 0;
 
   function draw() {
-    if (!svg || !container || !path) return;
+    var container = activeRm.querySelector('[data-canvas]');
+    if (!container) return;
+    var svg = container.querySelector('svg');
+    var path = svg.querySelector('path');
     var c = container.getBoundingClientRect();
     var d = [];
     container.querySelectorAll('[data-section]').forEach(function (sec) {
@@ -121,7 +149,6 @@
   }
 
   window.addEventListener('resize', scheduleDraw);
-  if (window.ResizeObserver && container) new ResizeObserver(scheduleDraw).observe(container);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(scheduleDraw);
   window.addEventListener('load', scheduleDraw);
 
@@ -146,25 +173,51 @@
     if (img.complete && img.naturalWidth === 0 && img.currentSrc) thumbFallback(img);
   });
 
-  // ---------- Pílula do seletor de roadmaps ----------
+  // ---------- Seletor de roadmaps (abas) ----------
   var pill = document.querySelector('.gr-switch__pill');
-  var on = document.querySelector('.gr-switch__item[data-on]');
   function placePill() {
+    var on = document.querySelector('.gr-switch__item[data-on]');
     if (!pill || !on) return;
     pill.style.transform = 'translateX(' + on.offsetLeft + 'px)';
     pill.style.width = on.offsetWidth + 'px';
     pill.style.visibility = 'visible';
   }
-  placePill();
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placePill);
-  window.addEventListener('resize', placePill);
 
-  // ---------- Estado inicial (?topic=...) ----------
-  var initial = new URLSearchParams(location.search).get('topic');
-  if (initial && heads.some(function (h) { return h.dataset.node === initial; })) {
-    showTopic(initial);
-    var el = document.querySelector('[data-node="' + initial + '"]');
-    if (el) setTimeout(function () { el.scrollIntoView({ block: 'center' }); }, 50);
+  function showRoadmap(id) {
+    var target = rms.filter(function (r) { return r.dataset.rm === id; })[0] || rms[0];
+    activeRm = target;
+    rms.forEach(function (r) { r.hidden = r !== target; });
+    navItems.forEach(function (a) {
+      var on = a.dataset.rm === target.dataset.rm;
+      if (on) { a.setAttribute('data-on', 'true'); a.setAttribute('aria-current', 'page'); }
+      else { a.removeAttribute('data-on'); a.removeAttribute('aria-current'); }
+    });
+    placePill();
+    scheduleDraw();
   }
-  scheduleDraw();
+
+  navItems.forEach(function (a) {
+    a.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      if (a.dataset.rm === activeRm.dataset.rm) return;
+      showTopic(null);
+      showRoadmap(a.dataset.rm);
+      setUrl(a.dataset.rm, null);
+      window.scrollTo(0, 0);
+    });
+  });
+
+  window.addEventListener('resize', placePill);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(placePill);
+
+  // ---------- Estado inicial (?r=...&topic=...) ----------
+  var params = new URLSearchParams(location.search);
+  var initialTopic = params.get('topic');
+  var topicHead = initialTopic && heads.filter(function (h) { return h.dataset.node === initialTopic; })[0];
+  var initialRm = topicHead ? topicHead.closest('.gr-rm').dataset.rm : params.get('r');
+  showRoadmap(initialRm || 'ia');
+  if (topicHead) {
+    showTopic(initialTopic);
+    setTimeout(function () { topicHead.scrollIntoView({ block: 'center' }); }, 50);
+  }
 })();

@@ -1,0 +1,92 @@
+/* Estilos extras das abas Inglês e C# Backend (o resto vem de style.css) */
+
+.gr-rm[hidden] { display: none; }
+
+.rm-sub {
+  margin: -4px 0 0;
+  max-width: 640px;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text-muted);
+  text-wrap: balance;
+}
+
+/* Painéis informativos abertos pelos chips sob o título */
+.rm-panelwrap { width: 100%; }
+.rm-panel {
+  max-width: 780px;
+  margin: 8px auto 0;
+  text-align: left;
+  background: var(--surface-card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 18px 22px 12px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-body);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.rm-panel > .gr-eyebrow { margin-bottom: 8px; }
+.rm-panel p { margin: 0 0 10px; text-wrap: pretty; }
+.rm-panel ul, .rm-panel ol { margin: 0 0 10px; padding-left: 22px; }
+.rm-panel li { margin: 3px 0; }
+.rm-panel table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 2px 0 12px;
+}
+.rm-panel th, .rm-panel td {
+  border: 1px solid var(--line);
+  padding: 6px 10px;
+  text-align: left;
+  vertical-align: top;
+}
+.rm-panel th { background: var(--bg-subtle); font-weight: 600; white-space: nowrap; }
+.rm-panel pre {
+  margin: 2px 0 12px;
+  padding: 10px 12px;
+  overflow-x: auto;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  font: 12.5px/1.55 var(--font-mono);
+}
+.rm-panel pre code { background: none; padding: 0; font-size: inherit; }
+.rm-panel code, .gr-topicbody code, .gr-project code { font-size: .88em; }
+
+/* Blocos dentro do card de projeto / prática */
+.rm-block { display: flex; flex-direction: column; gap: 6px; }
+.rm-block ul {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-body);
+}
+.rm-block li { margin: 2px 0; }
+
+/* Faixas de "Parte" e "Checkpoint" (C# Backend) */
+.rm-part {
+  width: min(100%, 640px);
+  margin: 0 auto 36px;
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: center;
+  background: var(--bg-subtle);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  position: relative;
+  z-index: 3;
+}
+.rm-part__name { font: 800 22px/1.2 var(--font-sans); letter-spacing: -.02em; color: var(--text-strong); }
+.rm-part__text { font-size: 13.5px; line-height: 1.5; color: var(--text-muted); text-wrap: pretty; }
+.rm-part[data-kind="checkpoint"] { margin-top: -20px; }
+.rm-part[data-kind="checkpoint"] .rm-part__name { font-size: 16px; }
